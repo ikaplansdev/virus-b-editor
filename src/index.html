@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virus B Editor</title>
+<meta name="claude:search" content="A sound editor and patch librarian for the Access Virus B synthesizer that talks to the instrument over Web MIDI SysEx. Turn knobs on a dark hardware-style panel with a green LCD, then organise, import and export banks of patches as .syx, .mid or firmware ROM files in the side librarian. Works offline with files and with software emulators of the Virus.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=VT323&display=swap">
+<style>
+/*INLINE:style.css*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="led" id="midiLed" title="MIDI activity"></span><h1>Virus B Editor</h1><span class="sub">editor &amp; librarian</span></div>
+  <form class="conn" id="conn" autocomplete="off">
+    <button type="button" id="midiConnect" class="btn">Connect MIDI</button>
+    <label>Out <select id="midiOut"><option value="">—</option></select></label>
+    <label>In <select id="midiIn"><option value="">—</option></select></label>
+    <label title="SysEx device ID (16 = omni)">ID <select id="devId"></select></label>
+    <label title="Global MIDI channel of the Virus">Ch <select id="midiCh"></select></label>
+    <label title="Single edit buffer, or a part of the multi">Part <select id="part"></select></label>
+    <label title="How knob moves are sent">Send <select id="sendMode"><option value="sysex">SysEx</option><option value="cc">CC + PolyPr</option><option value="off">Off</option></select></label>
+  </form>
+  <nav class="views" id="views"><button data-view="editor" class="on">Editor</button><button data-view="library">Librarian</button><button data-view="monitor">Monitor</button></nav>
+</header>
+
+<main class="app" id="app" data-view="editor">
+  <section class="editor" id="editor" aria-label="Patch editor">
+    <div class="display">
+      <div class="lcd" id="lcd">
+        <div class="lcd-row"><input id="patchName" maxlength="10" spellcheck="false" aria-label="Patch name"><span id="lcdInfo"></span></div>
+        <div class="lcd-row small"><span id="lcdParam">Ready</span></div>
+      </div>
+      <div class="cats">
+        <label>Category <select id="cat1"></select></label>
+        <label>Category 2 <select id="cat2"></select></label>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnGet" title="Request the edit buffer from the Virus">Get</button>
+        <button class="btn" id="btnSend" title="Send this patch to the Virus edit buffer">Send</button>
+        <button class="btn" id="btnStore" title="Store into the selected librarian slot">Store</button>
+        <button class="btn" id="btnUndo" title="Undo (Ctrl+Z)">Undo</button>
+        <button class="btn" id="btnRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button class="btn" id="btnCompare" title="Hear the stored version">Compare</button>
+        <button class="btn" id="btnInit">Init</button>
+        <button class="btn" id="btnRandom" title="Randomize (amount set in menu)">Random</button>
+        <select id="randAmt" aria-label="Randomize amount"><option value="0.15">15%</option><option value="0.35" selected>35%</option><option value="1">100%</option></select>
+      </div>
+    </div>
+    <div class="tabs" id="pages" role="tablist"></div>
+    <label class="copt"><input type="checkbox" id="showC"> Show Virus C parameters <span class="tag">C</span></label>
+    <div class="modules" id="modules"></div>
+  </section>
+
+  <aside class="library" id="library" aria-label="Patch librarian">
+    <div class="lib-head">
+      <h2>Librarian</h2>
+      <div class="lib-tools">
+        <label class="btn file">Import<input type="file" id="importFile" accept=".syx,.mid,.midi,.bin" multiple hidden></label>
+        <button class="btn" id="btnNewBank">New bank</button>
+        <button class="btn" id="btnBankMenu" aria-haspopup="true">Bank ▾</button>
+      </div>
+      <div class="menu" id="bankMenu" hidden>
+        <button data-act="rename">Rename bank</button>
+        <button data-act="duplicate">Duplicate bank</button>
+        <button data-act="sortName">Sort by name</button>
+        <button data-act="sortCat">Sort by category</button>
+        <button data-act="export">Download bank .syx</button>
+        <button data-act="request">Receive bank from Virus…</button>
+        <button data-act="send">Send bank to Virus…</button>
+        <button data-act="delete" class="danger">Delete bank</button>
+      </div>
+    </div>
+    <div class="banktabs" id="bankTabs"></div>
+    <div class="lib-filter">
+      <input id="search" type="search" placeholder="Search all banks" aria-label="Search patches">
+      <select id="catFilter" aria-label="Filter by category"></select>
+    </div>
+    <div class="slots" id="slots" tabindex="0" aria-label="Bank slots"></div>
+    <div class="lib-foot">
+      <span id="selInfo">No selection</span>
+      <div class="lib-tools">
+        <button class="btn" id="btnLoad" title="Load selected into the editor (Enter)">Load</button>
+        <button class="btn" id="btnCopy" title="Ctrl+C">Copy</button>
+        <button class="btn" id="btnPaste" title="Ctrl+V">Paste</button>
+        <button class="btn" id="btnSlotInit">Init</button>
+        <button class="btn" id="btnExportSel">Download</button>
+        <button class="btn" id="btnSendSel" title="Write the selected slots to a RAM bank of the Virus">To Virus…</button>
+      </div>
+      <label class="aud"><input type="checkbox" id="audition" checked> Audition on select</label>
+    </div>
+  </aside>
+
+  <section class="monitor" id="monitor" aria-label="MIDI monitor">
+    <div class="mon-head"><h2>MIDI monitor</h2><button class="btn" id="btnClearLog">Clear</button>
+      <button class="btn" id="btnReqGlobal">Request globals</button>
+      <label><input type="checkbox" id="pollyPP"> Enable Poly Pressure for page B on the Virus</label></div>
+    <ol class="log" id="log"></ol>
+  </section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"><h3 id="dlgTitle"></h3><div id="dlgBody"></div>
+  <div class="dlg-btns"><button value="cancel" class="btn">Cancel</button><button value="ok" class="btn primary" id="dlgOk">OK</button></div></form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="progress" id="progress" hidden><span id="progressText"></span><div class="bar"><i id="progressBar"></i></div><button class="btn" id="progressCancel">Cancel</button></div>
+
+<script>
+/*INLINE:data.js*/
+</script>
+<script>
+/*INLINE:virus.js*/
+</script>
+<script>
+/*INLINE:presets.js*/
+</script>
+<script>
+/*INLINE:app.js*/
+</script>
+</body>
+</html>

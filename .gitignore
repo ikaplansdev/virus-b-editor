@@ -1,0 +1,5 @@
+.emu/
+node_modules/
+*.bin
+*.BIN
+*.zip
