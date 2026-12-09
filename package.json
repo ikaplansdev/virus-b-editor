@@ -1,0 +1,13 @@
+{
+  "name": "virus-b-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web MIDI sound editor and patch librarian for the Access Virus B, validated against gearmulator",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "docs": "node tools/gen_docs.mjs",
+    "setup-emulator": "tools/setup-emulator.sh",
+    "test": "node tools/build.mjs && node test/validate.mjs && node test/e2e.mjs",
+    "test:quick": "node test/validate.mjs --no-probes"
+  }
+}
